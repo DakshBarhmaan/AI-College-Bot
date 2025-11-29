@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Student Chat Bot</title>
+  <style>
+    :root{
+      --bg:#f5f7fb;
+      --card:#ffffff;
+      --accent:#3b82f6;
+      --muted:#6b7280;
+      --user:#e6f0ff;
+      --bot:#f1f5f9;
+      font-family: Inter, system-ui, Arial, sans-serif;
+    }
+    body{margin:0;background:var(--bg);display:flex;align-items:center;justify-content:center;height:100vh;}
+    .app{width:920px;max-width:96%;height:720px;background:linear-gradient(180deg,#ffffff, #fbfdff);box-shadow:0 10px 30px rgba(2,6,23,0.08);border-radius:12px;display:grid;grid-template-rows:72px 1fr 76px;overflow:hidden;}
+    .top{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid #eef2f7;}
+    .brand{font-weight:700;color:var(--accent);font-size:18px}
+    .roll-input{margin-left:auto;display:flex;gap:8px;align-items:center}
+    input[type="text"].roll{padding:8px 10px;border:1px solid #e6e9ef;border-radius:6px;width:240px}
+    button.btn{background:var(--accent);color:white;border:none;padding:8px 12px;border-radius:8px;cursor:pointer}
+    button.alt{background:#eef2ff;color:var(--accent);border:1px solid #dbeafe;padding:7px 10px}
+    /* Chat area */
+    .chat{padding:16px;overflow:auto;background:linear-gradient(180deg, #fbfdff, #f6f9fc);}
+    .messages{display:flex;flex-direction:column;gap:12px;max-height:100%}
+    .bubble{display:inline-block;padding:12px 14px;border-radius:14px;max-width:72%;line-height:1.35;box-shadow:0 2px 6px rgba(16,24,40,0.04)}
+    .bot{background:var(--bot);align-self:flex-start;border-top-left-radius:4px}
+    .user{background:var(--user);align-self:flex-end;border-top-right-radius:4px}
+    .meta{font-size:12px;color:var(--muted);margin-top:6px}
+    .input-area{display:flex;gap:8px;padding:12px;border-top:1px solid #eef2f7;background:var(--card)}
+    textarea.input{flex:1;resize:none;padding:12px;border-radius:10px;border:1px solid #e6e9ef;min-height:48px}
+    .small{font-size:13px;color:var(--muted);padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid #eceff6}
+    .hint{padding:10px;background:#f3f4f6;border-radius:8px;color:#374151;display:inline-block}
+    .time{font-size:11px;color:#9aa3b2;margin-left:8px}
+    .action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <div class="top">
+      <div class="brand">AI College Bot — Student Assistant</div>
+      <div class="roll-input">
+        <input id="roll" class="roll" placeholder="Enter roll (e.g. CS1901)" />
+        <button class="alt" id="sampleRoll">Use sample roll</button>
+        <button class="btn" id="saveProfile">Save profile</button>
+      </div>
+    </div>
+
+    <div class="chat" id="chatArea" aria-live="polite">
+      <div class="messages" id="messages">
+        <div class="hint">Try: attendance, marks, timetable, profile — ask naturally, e.g. "what are my marks in DSA?"</div>
+      </div>
+    </div>
+
+    <div class="input-area">
+      <textarea id="msg" class="input" placeholder="Type question..."></textarea>
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+        <button class="btn" id="sendBtn">Send</button>
+        <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+          <input id="fileInput" type="file" style="display:none"/>
+          <button class="alt" id="uploadBtn">Upload timetable</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const messagesEl = document.getElementById('messages');
+const msgInput = document.getElementById('msg');
+const rollInput = document.getElementById('roll');
+const sendBtn = document.getElementById('sendBtn');
+const sampleBtn = document.getElementById('sampleRoll');
+const saveProfileBtn = document.getElementById('saveProfile');
+const uploadBtn = document.getElementById('uploadBtn');
+const fileInput = document.getElementById('fileInput');
+
+const API_ROOT = ''; // Same origin (Flask serves index.html), port 5000 if running app.py
+
+function addBubble(text, who='bot') {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble ' + (who==='bot' ? 'bot' : 'user');
+  wrap.textContent = text;
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const now = new Date();
+  meta.textContent = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+  const container = document.createElement('div');
+  container.style.display = 'flex';
+  container.style.flexDirection = 'column';
+  container.appendChild(wrap);
+  container.appendChild(meta);
+  if (who === 'bot') container.style.alignItems = 'flex-start';
+  else container.style.alignItems = 'flex-end';
+  messagesEl.appendChild(container);
+  // Auto scroll
+  messagesEl.parentElement.scrollTop = messagesEl.parentElement.scrollHeight;
+}
+
+// send chat
+async function sendChat(message) {
+  const roll = (rollInput.value || '').trim();
+  if (!roll) {
+    addBubble('Please enter your roll number first.', 'bot');
+    return;
+  }
+  addBubble(message, 'user');
+  msgInput.value = '';
+  try {
+    // form-encoded POST to /chat
+    const form = new FormData();
+    form.append('roll', roll);
+    form.append('message', message);
+    const res = await fetch('/chat', { method:'POST', body: form });
+    const j = await res.json();
+    addBubble(j.reply || 'No reply from server.');
+  } catch (e) {
+    addBubble('Network error: ' + e.message);
+  }
+}
+
+// Save profile
+saveProfileBtn.addEventListener('click', async () => {
+  const roll = (rollInput.value || '').trim();
+  if (!roll) { addBubble('Enter roll to save profile.', 'bot'); return; }
+  // For demo, we'll ask for name via prompt (simple)
+  const name = prompt('Enter name (optional):');
+  const branch = prompt('Enter branch (optional):');
+  const year = prompt('Enter year (optional):');
+  const form = new FormData();
+  form.append('roll', roll);
+  if (name) form.append('name', name);
+  if (branch) form.append('branch', branch);
+  if (year) form.append('year', year);
+  try {
+    const res = await fetch('/student/create', { method:'POST', body: form });
+    const j = await res.json();
+    addBubble('Profile saved.');
+  } catch (e) {
+    addBubble('Failed to save profile: ' + e.message);
+  }
+});
+
+// Sample roll
+sampleBtn.addEventListener('click', () => {
+  rollInput.value = 'CS1901';
+  addBubble('Using sample roll CS1901', 'bot');
+});
+
+// upload timetable
+uploadBtn.addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  const roll = (rollInput.value || '').trim();
+  if (!roll) { addBubble('Enter roll before uploading timetable.', 'bot'); return; }
+  const fd = new FormData();
+  fd.append('file', f);
+  try {
+    const res = await fetch(`/student/${encodeURIComponent(roll)}/upload_timetable`, { method:'POST', body: fd });
+    const j = await res.json();
+    if (j.file_url) addBubble('Timetable uploaded. URL: ' + j.file_url, 'bot');
+    else addBubble(JSON.stringify(j), 'bot');
+  } catch (e) {
+    addBubble('Upload failed: ' + e.message, 'bot');
+  }
+});
+
+// keyboard send
+msgInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendBtn.click();
+  }
+});
+
+sendBtn.addEventListener('click', () => {
+  const text = msgInput.value.trim();
+  if (!text) return;
+  sendChat(text);
+});
+
+// initial focus
+msgInput.focus();
+</script>
+</body>
+</html>

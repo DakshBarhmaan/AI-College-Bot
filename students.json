@@ -1,0 +1,34 @@
+{
+  "1/24/SET/BCS/430": {
+    "name": "Chirag",
+    "branch": "CSE SET",
+    "year": "2nd",
+    "data": [
+      {
+        "subject": "maths",
+        "attendance": 87,
+        "marks": 99
+      },
+      {
+        "subject": "dsa",
+        "attendance": 100,
+        "marks": 35
+      },
+      {
+        "subject": "dbms",
+        "attendance": 72,
+        "marks": 42
+      },
+      {
+        "subject": "os",
+        "attendance": 85,
+        "marks": 49
+      },
+      {
+        "subject": "cn",
+        "attendance": 98,
+        "marks": 56
+      }
+    ]
+  }
+}
